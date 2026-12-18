@@ -1,0 +1,17 @@
+# ben2 — cuda 后端依赖（requirements_by_backend 消费点）
+fastapi>=0.100.0
+uvicorn[standard]>=0.23.0
+python-multipart>=0.0.6
+Pillow>=10.0.0
+numpy>=2.0,<3.0
+# onnxruntime-gpu 与官方 onnxruntime 同包名互斥：本文件用 gpu 发行版整体替换。
+# 主机前置：CUDA 12.x + cuDNN 9 系统库（ORT 1.23+ 对应版本要求），wheel 本身
+# 不携带 CUDA 运行库；EP_BACKEND=cuda 时 adapter 注入 CUDAExecutionProvider(device_id)。
+onnxruntime-gpu>=1.23.2,<2.0.0
+opencv-python-headless>=4.8,<5.0
+# CUDA 运行库与 cuDNN 9：onnxruntime-gpu wheel 不携带，缺 cuDNN 时 CUDA EP 在
+# 首个 Conv 报 "cuDNN is unavailable or disabled"。CUDA 13 主机用 cu13 变体
+# （本机 2026-12-13 实测：CUDA 13.3 + nvidia-cudnn-cu13 9.29）；CUDA 12 主机
+# 请改为 nvidia-cudnn-cu12。adapter 经 onnxruntime.preload_dlls() 加载这些 DLL。
+nvidia-cudnn-cu13>=9.0
+

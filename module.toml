@@ -1,0 +1,107 @@
+# BEN2 模块清单 —— 图像 alpha 抠图（matte）+ 视频抠像（matte_video）
+# 上游：PramaLLC/BEN2（MIT）https://github.com/PramaLLC/BEN2 · arXiv 2501.06230
+
+[module]
+id = "ben2"
+name = "BEN2 图像/视频抠图"
+version = "0.1.0"
+description = "基于 BEN2 ONNX 权重（PramaLLC，MIT）的图像 alpha 抠图与视频抠像（ONNX Runtime 多 EP）"
+# category 枚举（MODULE_SPEC §2.1）无 "matting"/"video-matting" 类目：取最接近的现有类目 image
+# （含"分割/去背景"），与 birefnet/rembg 同类；genre=matting 供同类对比。
+category = "image"
+genre = "matting"
+authors = ["EntryPoint Community"]
+license = "MIT"
+homepage = "https://github.com/PramaLLC/BEN2"
+tags = ["matting", "background-removal", "segmentation", "image", "video", "ben2", "onnx"]
+
+[runtime]
+type = "python"
+python_version = ">=3.10,<3.13"
+requirements = "requirements.txt"
+entrypoint = "adapter.py"
+start_command = "{venv_python} {MODULE_DIR}/{entrypoint}"
+# 与 birefnet 同款：ORT 各发行 wheel 共享 `onnxruntime` 包名、单 venv 互斥，
+# cuda/rocm/openvino 各自的发行版经独立依赖文件安装；cpu 无条目，按规范回退
+# runtime.requirements。
+requirements_by_backend = { cuda = "requirements-cuda.txt", rocm = "requirements-rocm.txt", openvino = "requirements-openvino.txt" }
+
+[compute]
+# ONNX 直跑多 EP：同一 BEN2_Base.onnx 按 EP_BACKEND 分派 provider，
+# 恒以 CPU 兜底收尾（adapter 内 ort_ep.resolve_providers）。
+# rocm 走 PyPI onnxruntime-rocm（AMD 发布），未经本机验证前视为实验性（同 birefnet）。
+backends = ["cuda", "rocm", "openvino", "cpu"]
+default_backend = "cuda"
+# 2026-12-13 本机实测（RTX 5090 D / CUDA 13.3 / onnxruntime-gpu 1.32 + nvidia-cudnn-cu13，
+# 输入 4608x1280 → 1024x1024）：adapter 进程 GPU 专用内存峰值 5688 MB
+# （\GPU Process Memory\Dedicated Usage 计数器，含 CUDA context）、进程工作集 ≈1600 MB；
+# matte 冷启 2.9 s（含会话加载）/ 热 0.36 s；matte_video 150 帧 20.0 s。
+# min_vram_mb = 实测峰值；vram_estimate_mb = 实测峰值 + 约 8% 余量（须满足 min ≤ estimate）。
+vram_estimate_mb = 6144
+ram_estimate_mb = 1600
+min_vram_mb = 5688
+
+[compute.env]
+cuda = { CUDA_VISIBLE_DEVICES = "{device_index}" }
+rocm = { HIP_VISIBLE_DEVICES = "{device_index}" }
+openvino = { OPENVINO_DEVICE = "{device_name}" }
+
+# 权重声明（2026-12-13 经 HF API 核实）：
+# - repo: PramaLLC/BEN2（gated=false，card license=mit）
+# - 文件: BEN2_Base.onnx = 222,932,053 bytes（≈213 MiB），LFS sha256 见下
+# 选 source=url 而非 source=huggingface：平台 HF 路径走 snapshot_download 整仓拉取，
+# 该仓另有 BEN2_Base.pth(1.08 GB) + model.safetensors(363 MB) + 演示图，整仓 ≈1.7 GB，
+# 而运行时只消费 BEN2_Base.onnx；url 直链只落一个文件，且与单文件 sha256 校验门禁
+# （MODULE_SPEC §2.4「目标目录内载荷文件须恰有一个」）语义吻合。
+# 代价：url 源不享受 [models] hf_endpoint 镜像注入，源不可达时需手动放置（见 README）。
+# 下载源（2026-12-13 ModelScope 优先）：ModelScope 仓 PramaLLC/BEN2 的 BEN2_Base.onnx
+# = 222,932,053 bytes，sha256 与下方声明**逐字节一致**（API 核实），resolve 直链 HEAD 200，
+# 故主源由 HuggingFace 直链改为 ModelScope 直链。
+[[models]]
+id = "ben2-base"
+capabilities = ["matte", "matte_video"]
+name = "BEN2 Base (ONNX)"
+source = "url"
+url = "https://modelscope.cn/models/PramaLLC/BEN2/resolve/master/BEN2_Base.onnx"
+target_dir = "ben2-base"
+sha256 = "22cea62108ff53b7ccc20f7a008bf30494228d84b1687f29ecbe76936a998101"
+size_estimate_mb = 213
+vram_estimate_mb = 6144
+default = true
+
+[interface]
+type = "http"
+health_endpoint = "/health"
+ready_timeout_secs = 180
+
+[[interface.capabilities]]
+name = "matte"
+extension = "image.matte"
+model_override = true
+description = "图像 alpha 抠图，输出透明 PNG（保留原分辨率）"
+input_type = "image"
+output_type = "image"
+max_file_size_mb = 100
+
+[interface.capabilities.params]
+model = { type = "string", default = "", description = "变体覆盖（ben2-base）；缺省用激活变体" }
+
+[[interface.capabilities]]
+name = "matte_video"
+extension = "video.matte"
+model_override = true
+description = "视频抠像（实验性）：逐帧 ONNX 抠图后编码；默认 mp4 纯色底合成，webm 需带 alpha 能力的 ffmpeg 构建"
+input_type = "video"
+output_type = "video"
+max_file_size_mb = 512
+
+[interface.capabilities.params]
+model = { type = "string", default = "", description = "变体覆盖（ben2-base）；缺省用激活变体" }
+output_format = { type = "select", options = ["webm", "mp4"], default = "mp4", description = "输出容器：mp4=合成到 background_color（无 alpha，默认）；webm=VP9 带 alpha，**需带 alpha 能力的 ffmpeg 构建**（本机内置 ffmpeg 9.0 essentials 与 PyAV 的 libvpx-vp9 均会丢 alpha，2026-12-13 实测）" }
+fps = { type = "integer", default = 0, min = 0, max = 120, description = "输出帧率；0=沿用源视频帧率" }
+background_color = { type = "string", default = "#00FF00", description = "output_format=mp4 时的背景色（#RRGGBB）；webm 忽略" }
+# 编码器选择（2026-12-13 新增，adapter 早已支持，此处补齐清单声明）：
+# auto = 优先 H.264（实测体积显著小于 mpeg4），不可用时回落 mpeg4；
+# h264/mpeg4 显式指定，不可用则报错并给出可执行提示（需 OpenCV 带 H.264 构建）。
+video_codec = { type = "select", options = ["auto", "h264", "mpeg4"], default = "auto", description = "mp4 编码器：auto 优先 H.264 再回落 mpeg4" }
+video_quality = { type = "integer", default = 0, min = 0, max = 100, description = "mp4 质量 0-100（0=编码器默认；越高越大）" }

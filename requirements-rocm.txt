@@ -1,0 +1,11 @@
+# ben2 — rocm 后端依赖（requirements_by_backend 消费点）
+# 状态：实验性（未经真机验证的路线保留声明但标注 experimental；与 birefnet 同口径）。
+fastapi>=0.100.0
+uvicorn[standard]>=0.23.0
+python-multipart>=0.0.6
+Pillow>=10.0.0
+numpy>=2.0,<3.0
+# AMD 发布的 ORT-ROCm wheel（PyPI 发行版 onnxruntime-rocm，仅 linux）。
+# 与官方 onnxruntime 同包名互斥，整体替换、不混装。主机前置：ROCm/HIP 运行库。
+onnxruntime-rocm>=1.22.0,<2.0.0 ; sys_platform == "linux"
+opencv-python-headless>=4.8,<5.0

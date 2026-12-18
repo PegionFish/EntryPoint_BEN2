@@ -1,0 +1,11 @@
+# ── 运行时环境与缓存（绝不入库）──
+.venv/
+__pycache__/
+*.pyc
+.pytest-tmp/
+
+# ── 模型权重（module.toml [[models]].target_dir，权重任何情况下都不入库）──
+ben2-base/
+*.onnx
+*.pth
+*.safetensors

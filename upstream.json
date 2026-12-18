@@ -1,0 +1,12 @@
+{
+  "upstream": "https://github.com/PramaLLC/BEN2",
+  "module_ids": [
+    "ben2"
+  ],
+  "module_name": "BEN2 图像/视频抠图",
+  "module_version": "0.1.0",
+  "adapted_from": "https://github.com/PegionFish/EntryPoint",
+  "entrypoint_commit": "ed280bcc",
+  "synced_at": "2026-12-18",
+  "models": []
+}

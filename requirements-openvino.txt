@@ -1,0 +1,11 @@
+# ben2 — openvino 后端依赖（requirements_by_backend 消费点）
+fastapi>=0.100.0
+uvicorn[standard]>=0.23.0
+python-multipart>=0.0.6
+Pillow>=10.0.0
+numpy>=2.0,<3.0
+# Intel 发布的 ORT-OV 整合 wheel（内置 OpenVINO EP + CPU EP），与官方 onnxruntime
+# 同包名互斥，整体替换、不混装。设备选择：adapter 读 OPENVINO_DEVICE 注入
+# provider option 键 device_type（值域见 ort_ep.py docstring）。
+onnxruntime-openvino>=1.23.2,<2.0.0
+opencv-python-headless>=4.8,<5.0

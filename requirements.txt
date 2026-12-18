@@ -1,0 +1,13 @@
+# ben2 — 基础依赖（cpu 后端；其余后端见 requirements-{cuda,rocm,openvino}.txt）
+fastapi>=0.100.0
+uvicorn[standard]>=0.23.0
+python-multipart>=0.0.6
+Pillow>=10.0.0
+numpy>=2.0,<3.0
+# 官方 CPU 版 onnxruntime；区间与 birefnet/rembg 基础栈对齐。
+# 注意：onnxruntime / onnxruntime-gpu / onnxruntime-rocm / onnxruntime-openvino
+# 共享 `onnxruntime` 包命名空间、单 venv 互斥——后端切换依赖分后端 venv，不要混装。
+onnxruntime>=1.23.2,<2.0.0
+# 仅 matte_video 能力需要（逐帧解码 + mp4 合成）；matte 不 import cv2。
+# headless 版避免拉入 GUI/Qt 依赖；体积代价见 README「依赖选型」。
+opencv-python-headless>=4.8,<5.0
